@@ -1,0 +1,14 @@
+[Unit]
+Description=Ant Esports GCB200 CPU/GPU temperature LCD
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/gcb200.py
+Restart=always
+RestartSec=3
+# Uncomment if auto-detect fails:
+# Environment=GCB200_PORT=/dev/ttyACM0
+
+[Install]
+WantedBy=multi-user.target

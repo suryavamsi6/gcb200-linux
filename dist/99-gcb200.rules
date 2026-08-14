@@ -1,0 +1,2 @@
+# QinHeng CH572 CDC ACM used by Ant Esports GCB200 / TURZX UsbMonitor
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="5722", MODE="0660", GROUP="dialout"
