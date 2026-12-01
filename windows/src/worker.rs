@@ -122,7 +122,11 @@ fn spawn_sensors(config: &WorkerConfig, latest: Arc<Mutex<Reading>>) {
             if let Ok(mut latest) = latest.lock() {
                 *latest = reading;
             }
-            thread::sleep(Duration::from_secs(5).saturating_sub(started.elapsed()));
+            thread::sleep(
+                Duration::from_secs(5)
+                    .saturating_sub(started.elapsed())
+                    .max(Duration::from_secs(1)),
+            );
         }
     });
 }
