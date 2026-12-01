@@ -1,0 +1,16 @@
+[package]
+name = "gcb200-windows"
+version = "0.1.0"
+edition = "2021"
+description = "Windows controller for the Ant Esports GCB200 GPU-bracket LCD"
+license = "MIT"
+
+[dependencies]
+serialport = "4.7"
+zgx = "0.2.0"
+zgx-desktop = "0.2.0"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

@@ -10,6 +10,12 @@ or TURZX.
 
 With no host program the firmware stays at **20°C**. That is normal.
 
+## Windows
+
+A native Rust + zgx Windows app now lives in [`windows/`](windows/). It uses the
+same command-169 packet and serial auto-detection, with build and sensor notes in
+[`windows/README.md`](windows/README.md).
+
 ## Hardware
 
 | | |
