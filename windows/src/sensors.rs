@@ -73,20 +73,20 @@ impl Sensors {
     }
 
     fn cpu_temperature(&mut self) -> Option<(f32, String)> {
-        if probe_due(self.next_acpi_probe) {
-            if let Some(reading) = acpi_cpu_temperature() {
-                self.next_acpi_probe = None;
-                return Some(reading);
-            }
-            self.next_acpi_probe = Some(probe_backoff());
-        }
-
         if probe_due(self.next_cpu_monitor_probe) {
             if let Some(reading) = monitor_temperature("cpu") {
                 self.next_cpu_monitor_probe = None;
                 return Some(reading);
             }
             self.next_cpu_monitor_probe = Some(probe_backoff());
+        }
+
+        if probe_due(self.next_acpi_probe) {
+            if let Some(reading) = acpi_cpu_temperature() {
+                self.next_acpi_probe = None;
+                return Some(reading);
+            }
+            self.next_acpi_probe = Some(probe_backoff());
         }
         None
     }
