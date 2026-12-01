@@ -34,7 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .window(WindowOptions {
             title: "GCB200".to_string(),
             width: 520.,
-            height: 360.,
+            height: 430.,
             ..Default::default()
         })
         .run(move |cx| {
@@ -116,7 +116,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             .rounded(10.)
                             .p(14.)
                             .bg(rgb(0x111820))
-                            .child(text_signal(move || status.get().status).text_color(rgb(0xc9d4e3)))
+                            .child(
+                                text_signal(move || status.get().status)
+                                    .text_wrap(true)
+                                    .text_color(rgb(0xc9d4e3)),
+                            )
                             .child(text_signal(move || {
                                 port.get()
                                     .port
