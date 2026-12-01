@@ -4,3 +4,4 @@ result
 .direnv
 .env
 .venv
+target/
