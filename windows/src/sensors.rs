@@ -152,7 +152,7 @@ fn monitor_temperature(kind: &str) -> Option<(f32, String)> {
 $rows = @()
 foreach ($ns in 'root\LibreHardwareMonitor', 'root\OpenHardwareMonitor') {{
   $rows = @(Get-CimInstance -Namespace $ns -ClassName Sensor -ErrorAction SilentlyContinue |
-    Where-Object {{ $_.SensorType -eq 'Temperature' -and $_.Parent -match '{kind}' }})
+    Where-Object {{ $_.SensorType -eq 'Temperature' -and $_.Parent -match '{kind}' -and $_.Value -gt 0 }})
   if ($rows.Count -gt 0) {{ break }}
 }}
 if ($rows.Count -gt 0) {{
