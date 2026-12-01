@@ -156,8 +156,13 @@ foreach ($ns in 'root\LibreHardwareMonitor', 'root\OpenHardwareMonitor') {{
   if ($rows.Count -gt 0) {{ break }}
 }}
 if ($rows.Count -gt 0) {{
-  $preferred = @($rows | Where-Object {{ $_.Name -match 'Package|Tctl|Tdie|Edge|Core' }} | Select-Object -First 1)
-  if ($preferred.Count -gt 0) {{ $preferred[0].Value }} else {{ ($rows | Measure-Object -Property Value -Maximum).Maximum }}
+  $package = @($rows | Where-Object {{ $_.Name -match 'Package|Tctl|Tdie' }} | Select-Object -First 1)
+  if ($package.Count -gt 0) {{
+    $package[0].Value
+  }} else {{
+    $preferred = @($rows | Where-Object {{ $_.Name -match 'Edge|Hot Spot|Core' }} | Select-Object -First 1)
+    if ($preferred.Count -gt 0) {{ $preferred[0].Value }} else {{ ($rows | Measure-Object -Property Value -Maximum).Maximum }}
+  }}
 }}
 "#
     );
