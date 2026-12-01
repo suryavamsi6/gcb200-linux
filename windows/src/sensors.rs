@@ -191,7 +191,11 @@ fn select_monitor_temperature(rows: &[(String, f32)], kind: &str) -> Option<f32>
         best_match(rows, |name| {
             name.contains("package") || name.contains("tctl") || name.contains("tdie")
         })
-        .or_else(|| best_match(rows, |name| name.contains("core")))
+        .or_else(|| {
+            best_match(rows, |name| {
+                name.contains("core") && !name.contains("distance") && !name.contains("tjmax")
+            })
+        })
     } else {
         best_match(rows, |name| {
             name.contains("gpu core") || name.contains("edge")
@@ -277,5 +281,11 @@ mod tests {
     fn package_temperature_wins_over_cores() {
         let rows = parse_monitor_rows("CPU Core #1|45\r\nCPU Package|52\r\n");
         assert_eq!(select_monitor_temperature(&rows, "cpu"), Some(52.0));
+    }
+
+    #[test]
+    fn thermal_headroom_is_not_a_cpu_temperature() {
+        let rows = parse_monitor_rows("Core #1 Distance to TjMax|55\r\nCPU Core #1|43\r\n");
+        assert_eq!(select_monitor_temperature(&rows, "cpu"), Some(43.0));
     }
 }
