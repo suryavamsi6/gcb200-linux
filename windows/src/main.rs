@@ -2,6 +2,9 @@
 
 mod protocol;
 mod sensors;
+mod startup;
+mod tray;
+mod win32;
 mod worker;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,21 +29,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::env::set_var("ZGX_DXGI_PRESENT", "0");
     }
 
-    let config = parse_args();
+    let Some(_instance) = win32::SingleInstance::acquire() else {
+        return Ok(());
+    };
+
+    let cli = parse_args();
+    if cli.startup {
+        if let Err(error) = startup::install() {
+            eprintln!("Could not register GCB200 to start at login: {error}");
+        }
+    }
+
     let running = Arc::new(AtomicBool::new(true));
     let (updates, receiver) = mpsc::channel();
-    worker::spawn(config, running.clone(), updates);
+    worker::spawn(cli.worker, running.clone(), updates);
+    win32::remove_from_taskbar_soon("GCB200");
 
     Application::new()
         .window(WindowOptions {
             title: "GCB200".to_string(),
             width: 520.,
             height: 466.,
-            titlebar: Titlebar::Inset,
+            titlebar: Titlebar::Hidden,
+            visible: cli.show,
             ..Default::default()
         })
         .run(move |cx| {
             cx.window.set_theme(Some(Appearance::Dark));
+
+            let tray = match tray::install(cx.window.clone()) {
+                Ok(tray) => Some(tray),
+                Err(error) => {
+                    eprintln!("Could not create the system tray icon: {error}");
+                    cx.window.set_visible(true);
+                    None
+                }
+            };
+            let close_window = cx.window.clone();
+            let close_to_tray = tray.is_some();
+            cx.on_close_requested(move || {
+                let _keep_tray_alive = &tray;
+                if close_to_tray {
+                    close_window.set_visible(false);
+                    false
+                } else {
+                    true
+                }
+            });
 
             let snapshot = cx.ui.signal(Snapshot {
                 status: "Starting sensor and serial worker".to_string(),
@@ -67,6 +102,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let button_state = paused.clone();
             let button_running = running.clone();
             let button_label = paused.clone();
+            let hide_window = cx.window.clone();
 
             cx.render(
                 column()
@@ -78,9 +114,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             .w_full()
                             .h(36.)
                             .items_center()
+                            .justify_between()
                             .pl(16.)
+                            .pr(8.)
                             .window_drag()
-                            .child(text("GCB200").text_size(13.).text_color(rgb(0xc9d4e3))),
+                            .child(text("GCB200").text_size(13.).text_color(rgb(0xc9d4e3)))
+                            .child(
+                                button()
+                                    .w(30.)
+                                    .h(24.)
+                                    .rounded(6.)
+                                    .bg(rgb(0x151d27))
+                                    .text_color(rgb(0xc9d4e3))
+                                    .hover(|style| style.bg(rgb(0x243041)))
+                                    .active(|style| style.bg(rgb(0x0f151d)))
+                                    .child(text("×").text_size(15.))
+                                    .on_click(move || hide_window.request_close()),
+                            ),
                     )
                     .child(
                         column()
@@ -217,38 +267,54 @@ fn temperature_card(label: &'static str, snapshot: Signal<Snapshot>, metric: Met
         )
 }
 
-fn parse_args() -> WorkerConfig {
-    let mut config = WorkerConfig::default();
+struct Cli {
+    worker: WorkerConfig,
+    show: bool,
+    startup: bool,
+}
+
+fn parse_args() -> Cli {
+    let mut worker = WorkerConfig::default();
+    let mut show = false;
+    let mut startup = true;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--help" || arg == "-h" {
             print_help();
             std::process::exit(0);
+        } else if arg == "--show" {
+            show = true;
+        } else if arg == "--no-startup" {
+            startup = false;
         } else if arg == "--port" {
-            config.port = args.next();
+            worker.port = args.next();
         } else if let Some(port) = arg.strip_prefix("--port=") {
-            config.port = Some(port.to_string());
+            worker.port = Some(port.to_string());
         } else if arg == "--cpu-temp" {
-            config.cpu_override = args.next().and_then(|value| value.parse().ok());
+            worker.cpu_override = args.next().and_then(|value| value.parse().ok());
         } else if let Some(value) = arg.strip_prefix("--cpu-temp=") {
-            config.cpu_override = value.parse().ok();
+            worker.cpu_override = value.parse().ok();
         } else if arg == "--gpu-temp" {
-            config.gpu_override = args.next().and_then(|value| value.parse().ok());
+            worker.gpu_override = args.next().and_then(|value| value.parse().ok());
         } else if let Some(value) = arg.strip_prefix("--gpu-temp=") {
-            config.gpu_override = value.parse().ok();
+            worker.gpu_override = value.parse().ok();
         } else {
             eprintln!("Unknown argument: {arg}");
             print_help();
             std::process::exit(2);
         }
     }
-    config
+    Cli {
+        worker,
+        show,
+        startup,
+    }
 }
 
 fn print_help() {
     eprintln!(
         "GCB200 Windows\n\
-         Usage: gcb200-windows [--port COM3] [--cpu-temp 45] [--gpu-temp 50]\n\
+         Usage: gcb200-windows [--show] [--no-startup] [--port COM3] [--cpu-temp 45] [--gpu-temp 50]\n\
          Environment: GCB200_PORT, GCB200_CPU_TEMP, GCB200_GPU_TEMP"
     );
 }

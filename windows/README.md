@@ -26,9 +26,21 @@ The executable is `target\release\gcb200-windows.exe`.
 .\target\release\gcb200-windows.exe
 ```
 
+The app starts in the background, keeps only a system-tray icon visible, and
+registers the current executable to start at login. Left-click the tray icon to
+open the temperature window; close the window to return it to the tray. The
+tray menu has **Open GCB200** and **Exit**. Only one instance runs at a time.
+
+Move `gcb200-windows.exe` to the folder where you want to keep it before the
+first normal run; the login entry points at that executable path. Running it
+again after a move updates the entry. Use `--no-startup` for a one-off run that
+must not update the login entry, and `--show` when debugging with the window
+initially visible.
+
 Optional arguments and environment variables:
 
 ```powershell
+.\target\release\gcb200-windows.exe --show --no-startup
 .\target\release\gcb200-windows.exe --port COM3
 .\target\release\gcb200-windows.exe --cpu-temp 45 --gpu-temp 52
 
