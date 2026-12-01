@@ -122,7 +122,8 @@ fn acpi_cpu_temperature() -> Option<(f32, String)> {
     let script = r#"
 $zones = @(Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue)
 if ($zones.Count -gt 0) {
-  (($zones | Measure-Object -Property CurrentTemperature -Maximum).Maximum / 10.0) - 273.15
+  $value = (($zones | Measure-Object -Property CurrentTemperature -Maximum).Maximum / 10.0) - 273.15
+  $value.ToString([System.Globalization.CultureInfo]::InvariantCulture)
 }
 "#;
     let output = run_hidden(
@@ -188,14 +189,14 @@ fn parse_monitor_rows(output: &str) -> Vec<(String, f32)> {
 
 fn select_monitor_temperature(rows: &[(String, f32)], kind: &str) -> Option<f32> {
     if kind == "cpu" {
-        best_match(rows, |name| {
-            name.contains("package") || name.contains("tctl") || name.contains("tdie")
-        })
-        .or_else(|| {
-            best_match(rows, |name| {
-                name.contains("core") && !name.contains("distance") && !name.contains("tjmax")
+        best_match(rows, |name| name.contains("tdie"))
+            .or_else(|| best_match(rows, |name| name.contains("package")))
+            .or_else(|| best_match(rows, |name| name.contains("tctl")))
+            .or_else(|| {
+                best_match(rows, |name| {
+                    name.contains("core") && !name.contains("distance") && !name.contains("tjmax")
+                })
             })
-        })
     } else {
         best_match(rows, |name| {
             name.contains("gpu core") || name.contains("edge")

@@ -35,7 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let cli = parse_args();
     if cli.startup {
-        if let Err(error) = startup::install() {
+        if let Err(error) = startup::install(&cli.worker) {
             eprintln!("Could not register GCB200 to start at login: {error}");
         }
     }

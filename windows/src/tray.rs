@@ -7,8 +7,6 @@ use zgx_desktop::WindowHandle;
 
 const OPEN_ID: &str = "gcb200-open";
 const EXIT_ID: &str = "gcb200-exit";
-const TRAY_GUID: u128 = 0x8f6ab0214d984318a823d22974349295;
-
 type SharedWindow = Arc<Mutex<WindowHandle>>;
 
 pub struct Tray {
@@ -27,7 +25,6 @@ pub fn install(window: WindowHandle) -> Result<Tray, Box<dyn Error>> {
     let menu = Menu::with_items(&[&open, &exit])?;
     let icon = TrayIconBuilder::new()
         .with_id("gcb200")
-        .with_guid(TRAY_GUID)
         .with_menu(Box::new(menu.clone()))
         .with_menu_on_left_click(false)
         .with_tooltip("GCB200 GPU bracket controller")
