@@ -16,6 +16,15 @@ use zgx::timer::sleep;
 use zgx_desktop::{Application, WindowOptions};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // zgx's software-raster and custom DXGI presentation paths can stay blank on
+    // indirect-display Windows VMs; wgpu's ordinary swap chain renders there.
+    if std::env::var_os("ZGX_RENDERER").is_none() {
+        std::env::set_var("ZGX_RENDERER", "gpu");
+    }
+    if std::env::var_os("ZGX_DXGI_PRESENT").is_none() {
+        std::env::set_var("ZGX_DXGI_PRESENT", "0");
+    }
+
     let config = parse_args();
     let running = Arc::new(AtomicBool::new(true));
     let (updates, receiver) = mpsc::channel();
