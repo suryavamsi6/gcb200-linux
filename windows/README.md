@@ -4,7 +4,8 @@ A native Windows controller for the Ant Esports GCB200 GPU-bracket LCD, written
 in Rust with a [zgx](https://github.com/zeronsh/zgx) interface.
 
 It streams the reverse-engineered command-169 packet every 500 ms, auto-detects
-the panel's USB serial port (`1a86:5722` / `USB35INCHIPSV2`), reconnects when
+the panel's USB serial port by its `USB35INCHIPSV2` serial number (the shared
+`1a86:5722` IDs also appear on Turing Rev A panels), reconnects when
 the device disappears, and shows the values being sent.
 
 ## Build

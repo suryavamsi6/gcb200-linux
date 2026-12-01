@@ -10,8 +10,6 @@ use serialport::{DataBits, FlowControl, Parity, SerialPort, SerialPortType, Stop
 use crate::protocol::stats_packet;
 use crate::sensors::{Reading, Sensors};
 
-pub const VID: u16 = 0x1A86;
-pub const PID: u16 = 0x5722;
 pub const SERIAL_NEEDLE: &str = "USB35INCHIPSV2";
 const INTERVAL: Duration = Duration::from_millis(500);
 
@@ -153,12 +151,14 @@ pub fn find_port(explicit: Option<&str>) -> Result<String, String> {
         let serial_matches = usb
             .serial_number
             .as_deref()
-            .is_some_and(|serial| serial.contains(SERIAL_NEEDLE));
-        if (usb.vid == VID && usb.pid == PID) || serial_matches {
+            .is_some_and(|serial| serial.to_ascii_uppercase().contains(SERIAL_NEEDLE));
+        if serial_matches {
             return Ok(port.port_name);
         }
     }
-    Err("GCB200 not found (USB 1a86:5722 / USB35INCHIPSV2)".to_string())
+    Err(format!(
+        "GCB200 not found (serial {SERIAL_NEEDLE}); pass --port if Windows does not expose it"
+    ))
 }
 
 fn open_port(path: &str) -> Result<Box<dyn SerialPort>, String> {
