@@ -33,7 +33,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
 
-    let cli = parse_args();
+    let mut cli = parse_args();
+    startup::load_worker_options(&mut cli.worker);
     if cli.startup {
         if let Err(error) = startup::install(&cli.worker) {
             eprintln!("Could not register GCB200 to start at login: {error}");

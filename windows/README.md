@@ -33,9 +33,10 @@ tray menu has **Open GCB200** and **Exit**. Only one instance runs at a time.
 
 Move `gcb200-windows.exe` to the folder where you want to keep it before the
 first normal run; the login entry points at that executable path. Running it
-again after a move updates the entry. Use `--no-startup` for a one-off run that
-must not update the login entry, and `--show` when debugging with the window
-initially visible.
+again after a move updates the entry. Explicit port and temperature overrides are
+saved separately so login startup uses the same worker configuration without a
+long command line. Use `--no-startup` for a one-off run that must not update the
+login entry, and `--show` when debugging with the window initially visible.
 
 Optional arguments and environment variables:
 
