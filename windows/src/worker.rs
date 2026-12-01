@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serialport::{DataBits, FlowControl, Parity, SerialPort, SerialPortType, StopBits};
 
@@ -117,11 +117,12 @@ fn spawn_sensors(config: &WorkerConfig, latest: Arc<Mutex<Reading>>) {
     thread::spawn(move || {
         let mut sensors = Sensors::new(cpu_override, gpu_override);
         loop {
+            let started = Instant::now();
             let reading = sensors.refresh();
             if let Ok(mut latest) = latest.lock() {
                 *latest = reading;
             }
-            thread::sleep(Duration::from_secs(5));
+            thread::sleep(Duration::from_secs(5).saturating_sub(started.elapsed()));
         }
     });
 }

@@ -19,22 +19,8 @@ pub fn install(worker: &WorkerConfig) -> Result<(), Box<dyn Error>> {
 
     let (config, _) = hkcu.create_subkey(CONFIG_KEY)?;
     set_or_delete(&config, "Port", worker.port.as_deref())?;
-    set_or_delete(
-        &config,
-        "CpuTemp",
-        worker
-            .cpu_override
-            .map(|value| value.to_string())
-            .as_deref(),
-    )?;
-    set_or_delete(
-        &config,
-        "GpuTemp",
-        worker
-            .gpu_override
-            .map(|value| value.to_string())
-            .as_deref(),
-    )?;
+    let _ = config.delete_value("CpuTemp");
+    let _ = config.delete_value("GpuTemp");
     Ok(())
 }
 
@@ -49,18 +35,6 @@ pub fn load_worker_options(worker: &mut WorkerConfig) {
                 worker.port = Some(port);
             }
         }
-    }
-    if worker.cpu_override.is_none() && std::env::var_os("GCB200_CPU_TEMP").is_none() {
-        worker.cpu_override = config
-            .get_value::<String, _>("CpuTemp")
-            .ok()
-            .and_then(|value| value.parse().ok());
-    }
-    if worker.gpu_override.is_none() && std::env::var_os("GCB200_GPU_TEMP").is_none() {
-        worker.gpu_override = config
-            .get_value::<String, _>("GpuTemp")
-            .ok()
-            .and_then(|value| value.parse().ok());
     }
 }
 
