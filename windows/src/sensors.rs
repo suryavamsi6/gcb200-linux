@@ -58,10 +58,10 @@ impl Sensors {
         };
         let (cpu_c, cpu_source) = cpu
             .map(|(value, source)| (Some(value), Some(source)))
-            .unwrap_or((self.cached.cpu_c, self.cached.cpu_source.clone()));
+            .unwrap_or((None, None));
         let (gpu_c, gpu_source) = gpu
             .map(|(value, source)| (Some(value), Some(source)))
-            .unwrap_or((self.cached.gpu_c, self.cached.gpu_source.clone()));
+            .unwrap_or((None, None));
         self.cached = Reading {
             cpu_c,
             gpu_c,
