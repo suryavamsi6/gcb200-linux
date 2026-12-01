@@ -8,6 +8,14 @@ the panel's USB serial port by its `USB35INCHIPSV2` serial number (the shared
 `1a86:5722` IDs also appear on Turing Rev A panels), reconnects when
 the device disappears, and shows the values being sent.
 
+## Download
+
+Tagged releases publish a portable `gcb200-windows.exe` on the
+[GitHub Releases page](https://github.com/suryavamsi6/gcb200-linux/releases).
+No installer is required: download the executable, move it to the folder where
+you want to keep it, then run it once normally so it can register itself for
+login startup.
+
 ## Build
 
 Install stable Rust and Visual Studio Build Tools with the C++ workload and a
