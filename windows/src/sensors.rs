@@ -156,12 +156,9 @@ foreach ($ns in 'root\LibreHardwareMonitor', 'root\OpenHardwareMonitor') {{
   if ($rows.Count -gt 0) {{ break }}
 }}
 if ($rows.Count -gt 0) {{
-  $package = @($rows | Where-Object {{ $_.Name -match 'Package|Tctl|Tdie' }} | Select-Object -First 1)
-  if ($package.Count -gt 0) {{
-    $package[0].Value
-  }} else {{
-    $preferred = @($rows | Where-Object {{ $_.Name -match 'Edge|Hot Spot|Core' }} | Select-Object -First 1)
-    if ($preferred.Count -gt 0) {{ $preferred[0].Value }} else {{ ($rows | Measure-Object -Property Value -Maximum).Maximum }}
+  $rows | ForEach-Object {{
+    $number = [double]$_.Value
+    "$($_.Name)|$($number.ToString([System.Globalization.CultureInfo]::InvariantCulture))"
   }}
 }}
 "#
@@ -170,13 +167,55 @@ if ($rows.Count -gt 0) {{
         "powershell.exe",
         &["-NoProfile", "-NonInteractive", "-Command", &script],
     )?;
-    parse_first_float(&output)
-        .filter(|value| (-20.0..=125.0).contains(value))
-        .map(|value| {
-            (
-                value,
-                "LibreHardwareMonitor/OpenHardwareMonitor WMI".to_string(),
-            )
+    let rows = parse_monitor_rows(&output);
+    select_monitor_temperature(&rows, kind).map(|value| {
+        (
+            value,
+            "LibreHardwareMonitor/OpenHardwareMonitor WMI".to_string(),
+        )
+    })
+}
+
+fn parse_monitor_rows(output: &str) -> Vec<(String, f32)> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let (name, value) = line.split_once('|')?;
+            Some((name.trim().to_string(), value.trim().parse::<f32>().ok()?))
+        })
+        .collect()
+}
+
+fn select_monitor_temperature(rows: &[(String, f32)], kind: &str) -> Option<f32> {
+    if kind == "cpu" {
+        best_match(rows, |name| {
+            name.contains("package") || name.contains("tctl") || name.contains("tdie")
+        })
+        .or_else(|| best_match(rows, |name| name.contains("core")))
+    } else {
+        best_match(rows, |name| {
+            name.contains("gpu core") || name.contains("edge")
+        })
+        .or_else(|| {
+            best_match(rows, |name| {
+                name.contains("hot spot") || name.contains("hotspot")
+            })
+        })
+        .or_else(|| {
+            best_match(rows, |name| {
+                name.contains("gpu") && !name.contains("memory") && !name.contains("hot")
+            })
+        })
+    }
+}
+
+fn best_match(rows: &[(String, f32)], predicate: impl Fn(&str) -> bool) -> Option<f32> {
+    rows.iter()
+        .filter(|(_, value)| value.is_finite() && *value > 0.0 && *value <= 125.0)
+        .filter(|(name, _)| predicate(&name.to_lowercase()))
+        .map(|(_, value)| *value)
+        .fold(None, |best, value| {
+            Some(best.map_or(value, |best: f32| best.max(value)))
         })
 }
 
@@ -220,5 +259,23 @@ mod tests {
         assert_eq!(parse_first_float("  47\r\n52\r\n"), Some(47.0));
         assert_eq!(parse_first_float("not-a-number\n61.5"), Some(61.5));
         assert_eq!(parse_first_float(""), None);
+    }
+
+    #[test]
+    fn cpu_selection_ignores_zero_package_and_uses_valid_core() {
+        let rows = parse_monitor_rows("CPU Package|0\r\nCPU Core #1|45\r\nCPU Core #2|47\r\n");
+        assert_eq!(select_monitor_temperature(&rows, "cpu"), Some(47.0));
+    }
+
+    #[test]
+    fn gpu_selection_prefers_core_over_hotspot_regardless_of_order() {
+        let rows = parse_monitor_rows("GPU Hot Spot|82\r\nGPU Core|61\r\nGPU Memory|70\r\n");
+        assert_eq!(select_monitor_temperature(&rows, "gpu"), Some(61.0));
+    }
+
+    #[test]
+    fn package_temperature_wins_over_cores() {
+        let rows = parse_monitor_rows("CPU Core #1|45\r\nCPU Package|52\r\n");
+        assert_eq!(select_monitor_temperature(&rows, "cpu"), Some(52.0));
     }
 }
