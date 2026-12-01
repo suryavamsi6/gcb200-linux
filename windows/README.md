@@ -10,11 +10,19 @@ the device disappears, and shows the values being sent.
 
 ## Download
 
-Tagged releases publish a portable `gcb200-windows.exe` on the
-[GitHub Releases page](https://github.com/suryavamsi6/gcb200-linux/releases).
-No installer is required: download the executable, move it to the folder where
-you want to keep it, then run it once normally so it can register itself for
-login startup.
+Tagged releases publish both files on the
+[GitHub Releases page](https://github.com/suryavamsi6/gcb200-linux/releases):
+
+- `GCB200-Setup-<version>.exe` — recommended installer. It installs per-user
+  under `%LOCALAPPDATA%\Programs\GCB200`, creates a Start Menu shortcut,
+  registers the app to start at login, and can be removed from Windows'
+  installed-apps list.
+- `gcb200-windows.exe` — portable executable. Move it to the folder where you
+  want to keep it, then run it once normally so it can register itself for
+  login startup.
+
+The executables are unsigned, so Windows SmartScreen may warn before the first
+run.
 
 ## Build
 
@@ -27,6 +35,15 @@ cargo build --release
 ```
 
 The executable is `target\release\gcb200-windows.exe`.
+
+To build the installer, install Inno Setup 6 and run:
+
+```powershell
+& 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' `
+  /DMyAppVersion=0.1.1 installer\GCB200.iss
+```
+
+The installer is written to `windows\target\installer\`.
 
 ## Run
 

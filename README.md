@@ -12,9 +12,11 @@ With no host program the firmware stays at **20°C**. That is normal.
 
 ## Windows
 
-A native Rust + zgx Windows app now lives in [`windows/`](windows/). It uses the
-same command-169 packet and serial auto-detection, with build and sensor notes in
-[`windows/README.md`](windows/README.md).
+A native Rust + zgx Windows app now lives in [`windows/`](windows/). Download
+the per-user installer or portable executable from
+[GitHub Releases](https://github.com/suryavamsi6/gcb200-linux/releases). It uses
+the same command-169 packet and serial auto-detection, with build and sensor
+notes in [`windows/README.md`](windows/README.md).
 
 ## Hardware
 

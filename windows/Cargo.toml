@@ -1,6 +1,6 @@
 [package]
 name = "gcb200-windows"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Windows controller for the Ant Esports GCB200 GPU-bracket LCD"
 license = "MIT"

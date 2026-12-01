@@ -27,6 +27,10 @@ jobs:
         with:
           workspaces: windows
 
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
       - name: Run tests
         working-directory: windows
         run: cargo test --locked
@@ -35,12 +39,23 @@ jobs:
         working-directory: windows
         run: cargo build --release --locked
 
-      - name: Create checksum
-        working-directory: windows/target/release
+      - name: Build installer
         shell: pwsh
         run: |
-          (Get-FileHash .\gcb200-windows.exe -Algorithm SHA256).Hash.ToLower() + "  gcb200-windows.exe" |
-            Out-File -FilePath .\gcb200-windows.exe.sha256 -Encoding ascii -NoNewline
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-dev' }
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' "/DMyAppVersion=$version" windows\installer\GCB200.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Create checksums
+        shell: pwsh
+        run: |
+          $files = @('windows\target\release\gcb200-windows.exe')
+          $files += (Get-ChildItem 'windows\target\installer\GCB200-Setup-*.exe').FullName
+          foreach ($file in $files) {
+            $name = Split-Path $file -Leaf
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+            "$hash  $name" | Out-File -FilePath "$file.sha256" -Encoding ascii -NoNewline
+          }
 
       - name: Upload executable artifact
         uses: actions/upload-artifact@v4
@@ -49,6 +64,8 @@ jobs:
           path: |
             windows/target/release/gcb200-windows.exe
             windows/target/release/gcb200-windows.exe.sha256
+            windows/target/installer/GCB200-Setup-*.exe
+            windows/target/installer/GCB200-Setup-*.exe.sha256
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -58,4 +75,6 @@ jobs:
           files: |
             windows/target/release/gcb200-windows.exe
             windows/target/release/gcb200-windows.exe.sha256
+            windows/target/installer/GCB200-Setup-*.exe
+            windows/target/installer/GCB200-Setup-*.exe.sha256
           generate_release_notes: true
