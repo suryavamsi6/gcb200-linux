@@ -12,8 +12,9 @@ use sensors::Reading;
 use worker::{Snapshot, WorkerConfig};
 use zgx::compose::prelude::*;
 use zgx::reactive::Signal;
+use zgx::theme::Appearance;
 use zgx::timer::sleep;
-use zgx_desktop::{Application, WindowOptions};
+use zgx_desktop::{Application, Titlebar, WindowOptions};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // zgx's software-raster and custom DXGI presentation paths can stay blank on
@@ -34,10 +35,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .window(WindowOptions {
             title: "GCB200".to_string(),
             width: 520.,
-            height: 430.,
+            height: 466.,
+            titlebar: Titlebar::Inset,
             ..Default::default()
         })
         .run(move |cx| {
+            cx.window.set_theme(Some(Appearance::Dark));
+
             let snapshot = cx.ui.signal(Snapshot {
                 status: "Starting sensor and serial worker".to_string(),
                 ..Default::default()
@@ -68,73 +72,91 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 column()
                     .w_full()
                     .h_full()
-                    .p(24.)
-                    .gap(18.)
                     .bg(rgb(0x0b0f14))
                     .child(
                         row()
+                            .w_full()
+                            .h(36.)
                             .items_center()
-                            .justify_between()
-                            .child(
-                                column()
-                                    .gap(2.)
-                                    .child(text("GCB200").text_size(24.).text_color(rgb(0xf0f6fc)))
-                                    .child(
-                                        text("GPU bracket LCD controller")
-                                            .text_size(12.)
-                                            .text_color(rgb(0x8b98a9)),
-                                    ),
-                            )
-                            .child(
-                                button()
-                                    .w(92.)
-                                    .h(36.)
-                                    .rounded(8.)
-                                    .bg(rgb(0x1f6feb))
-                                    .text_color(rgb(0xffffff))
-                                    .hover(|style| style.bg(rgb(0x388bfd)))
-                                    .active(|style| style.bg(rgb(0x174fbd)))
-                                    .child(text_signal(move || {
-                                        if button_label.get() { "Resume".to_string() } else { "Pause".to_string() }
-                                    }))
-                                    .on_click(move || {
-                                        let next = !button_state.get();
-                                        button_state.set(next);
-                                        button_running.store(!next, Ordering::Relaxed);
-                                    }),
-                            ),
-                    )
-                    .child(
-                        row()
-                            .gap(14.)
-                            .child(temperature_card("CPU", snapshot.clone(), Metric::Cpu))
-                            .child(temperature_card("GPU", snapshot.clone(), Metric::Gpu)),
+                            .pl(16.)
+                            .window_drag()
+                            .child(text("GCB200").text_size(13.).text_color(rgb(0xc9d4e3))),
                     )
                     .child(
                         column()
-                            .gap(6.)
-                            .rounded(10.)
-                            .p(14.)
-                            .bg(rgb(0x111820))
+                            .w_full()
+                            .grow()
+                            .p(24.)
+                            .gap(18.)
                             .child(
-                                text_signal(move || status.get().status)
-                                    .text_wrap(true)
-                                    .text_color(rgb(0xc9d4e3)),
+                                row()
+                                    .items_center()
+                                    .justify_between()
+                                    .child(
+                                        column()
+                                            .gap(2.)
+                                            .child(
+                                                text("GCB200")
+                                                    .text_size(24.)
+                                                    .text_color(rgb(0xf0f6fc)),
+                                            )
+                                            .child(
+                                                text("GPU bracket LCD controller")
+                                                    .text_size(12.)
+                                                    .text_color(rgb(0x8b98a9)),
+                                            ),
+                                    )
+                                    .child(
+                                        button()
+                                            .w(92.)
+                                            .h(36.)
+                                            .rounded(8.)
+                                            .bg(rgb(0x1f6feb))
+                                            .text_color(rgb(0xffffff))
+                                            .hover(|style| style.bg(rgb(0x388bfd)))
+                                            .active(|style| style.bg(rgb(0x174fbd)))
+                                            .child(text_signal(move || {
+                                                if button_label.get() { "Resume".to_string() } else { "Pause".to_string() }
+                                            }))
+                                            .on_click(move || {
+                                                let next = !button_state.get();
+                                                button_state.set(next);
+                                                button_running.store(!next, Ordering::Relaxed);
+                                            }),
+                                    ),
                             )
-                            .child(text_signal(move || {
-                                port.get()
-                                    .port
-                                    .map(|name| format!("Port: {name}"))
-                                    .unwrap_or_else(|| "Port: not connected".to_string())
-                            })
-                            .text_size(12.)
-                            .text_color(rgb(0x8b98a9))),
-                    )
-                    .child(
-                        text("Sensors: ACPI thermal zones, nvidia-smi, or WMI from LibreHardwareMonitor/OpenHardwareMonitor. GCB200_CPU_TEMP and GCB200_GPU_TEMP override them.")
-                            .text_size(11.)
-                            .text_wrap(true)
-                            .text_color(rgb(0x687789)),
+                            .child(
+                                row()
+                                    .gap(14.)
+                                    .child(temperature_card("CPU", snapshot.clone(), Metric::Cpu))
+                                    .child(temperature_card("GPU", snapshot.clone(), Metric::Gpu)),
+                            )
+                            .child(
+                                column()
+                                    .gap(6.)
+                                    .rounded(10.)
+                                    .p(14.)
+                                    .bg(rgb(0x111820))
+                                    .child(
+                                        text_signal(move || status.get().status)
+                                            .text_wrap(true)
+                                            .text_color(rgb(0xc9d4e3)),
+                                    )
+                                    .child(text_signal(move || {
+                                        port.get()
+                                            .port
+                                            .map(|name| format!("Port: {name}"))
+                                            .unwrap_or_else(|| "Port: not connected".to_string())
+                                    })
+                                    .text_size(12.)
+                                    .text_color(rgb(0x8b98a9))),
+                            )
+                            .child(
+                                text("Sensors: ACPI thermal zones, nvidia-smi, or WMI from LibreHardwareMonitor/OpenHardwareMonitor. GCB200_CPU_TEMP and GCB200_GPU_TEMP override them.")
+                                    .text_size(11.)
+                                    .text_wrap(true)
+                                    .text_color(rgb(0x687789)),
+                            ),
                     ),
             );
         })?;
