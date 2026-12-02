@@ -12,6 +12,7 @@ Serial: 115200 8N1, DTR+RTS asserted, no handshake
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import subprocess
 import sys
@@ -104,13 +105,19 @@ def _read_hwmon_temp(hwmon: Path) -> float | None:
     preferred = ("Tctl", "Tdie", "Package id 0")
     labeled: list[tuple[str, float]] = []
     for inp in sorted(hwmon.glob("temp*_input")):
-        raw = int(inp.read_text(encoding="utf-8")) / 1000.0
+        try:
+            raw = int(inp.read_text(encoding="utf-8")) / 1000.0
+        except (ValueError, OSError):
+            continue
         label_path = inp.with_name(inp.name.replace("_input", "_label"))
-        label = (
-            label_path.read_text(encoding="utf-8").strip()
-            if label_path.is_file()
-            else ""
-        )
+        try:
+            label = (
+                label_path.read_text(encoding="utf-8").strip()
+                if label_path.is_file()
+                else ""
+            )
+        except (ValueError, OSError):
+            label = ""
         if label in preferred:
             return raw
         labeled.append((label, raw))
@@ -122,9 +129,10 @@ def cpu_temp_c() -> float:
     by_name: dict[str, Path] = {}
     for hwmon in Path("/sys/class/hwmon").glob("hwmon*"):
         name_path = hwmon / "name"
-        if not name_path.is_file():
+        try:
+            by_name[name_path.read_text(encoding="utf-8").strip()] = hwmon
+        except (ValueError, OSError):
             continue
-        by_name[name_path.read_text(encoding="utf-8").strip()] = hwmon
     for chip in chips:
         if chip in by_name:
             value = _read_hwmon_temp(by_name[chip])
@@ -146,23 +154,33 @@ def nvidia_gpu() -> tuple[float, float] | None:
         )
     except (OSError, subprocess.SubprocessError):
         return None
+    return parse_nvidia_smi(out)
+
+
+def parse_nvidia_smi(out: str) -> tuple[float, float] | None:
     lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
     if not lines:
         return None
-    temp_s, util_s = [p.strip() for p in lines[0].split(",")]
-    return float(temp_s), float(util_s)
+    fields = [p.strip() for p in lines[0].split(",")]
+    if len(fields) != 2:
+        return None
+    try:
+        temp, util = float(fields[0]), float(fields[1])
+    except ValueError:
+        return None
+    if not (math.isfinite(temp) and math.isfinite(util)):
+        return None
+    return temp, util
 
 
 def amdgpu_temp_c() -> float:
     for hwmon in Path("/sys/class/hwmon").glob("hwmon*"):
-        name_path = hwmon / "name"
-        if not name_path.is_file():
+        try:
+            if (hwmon / "name").read_text(encoding="utf-8").strip() != "amdgpu":
+                continue
+            return int((hwmon / "temp1_input").read_text(encoding="utf-8")) / 1000.0
+        except (ValueError, OSError):
             continue
-        if name_path.read_text(encoding="utf-8").strip() != "amdgpu":
-            continue
-        edge = hwmon / "temp1_input"
-        if edge.is_file():
-            return int(edge.read_text(encoding="utf-8")) / 1000.0
     return 0.0
 
 
