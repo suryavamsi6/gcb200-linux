@@ -13,10 +13,12 @@ the device disappears, and shows the values being sent.
 Tagged releases publish both files on the
 [GitHub Releases page](https://github.com/suryavamsi6/gcb200-linux/releases):
 
-- `GCB200-Setup-<version>.exe` — recommended installer. It installs per-user
-  under `%LOCALAPPDATA%\Programs\GCB200`, creates a Start Menu shortcut,
-  registers the app to start at login, and can be removed from Windows'
-  installed-apps list.
+- `GCB200-Setup-<version>.exe` — recommended installer. It installs under
+  `%LOCALAPPDATA%\Programs\GCB200`, creates a Start Menu shortcut, installs the
+  signed PawnIO hardware-access driver, registers an elevated logon task, and
+  can be removed from Windows' installed-apps list. Installation requires one
+  administrator approval because CPU temperature is not available to ordinary
+  user-mode applications.
 - `gcb200-windows.exe` — portable executable. Move it to the folder where you
   want to keep it, then run it once normally so it can register itself for
   login startup.
@@ -40,7 +42,7 @@ To build the installer, install Inno Setup 6 and run:
 
 ```powershell
 & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' `
-  /DMyAppVersion=0.1.1 installer\GCB200.iss
+  /DMyAppVersion=0.1.2 installer\GCB200.iss
 ```
 
 The installer is written to `windows\target\installer\`.
@@ -52,7 +54,9 @@ The installer is written to `windows\target\installer\`.
 ```
 
 The app starts in the background, keeps only a system-tray icon visible, and
-registers the current executable to start at login. Left-click the tray icon to
+registers itself to start at login. When it has administrator rights it uses an
+elevated scheduled task so CPU sensors remain available without a login UAC
+prompt; otherwise it falls back to the standard per-user Run key. Left-click the tray icon to
 open the temperature window; close the window to return it to the tray. The
 tray menu has **Open GCB200** and **Exit**. Only one instance runs at a time.
 
@@ -77,17 +81,24 @@ $env:GCB200_GPU_TEMP = "52"
 
 ## Sensor support
 
-Windows has no universal user-mode CPU or GPU temperature API.
+Windows has no universal unprivileged user-mode CPU or GPU temperature API.
 
-- CPU temperature prefers WMI published by a running LibreHardwareMonitor or
-  OpenHardwareMonitor instance (`root\LibreHardwareMonitor` or
-  `root\OpenHardwareMonitor`), then falls back to `MSAcpi_ThermalZoneTemperature`
-  when the firmware exposes it. Many desktop boards do not.
+- On supported AMD family 17h-1Ah processors, CPU temperature is read directly
+  from the `THM_TCON_CUR_TMP` SMN register through the signed PawnIO driver and
+  the official `AMDFamily17` module. The installer bundles the unmodified
+  redistributable PawnIO 2.2.0 installer; the driver remains installed if
+  GCB200 is uninstalled and can be removed separately as **PawnIO**.
+- CPU temperature falls back to WMI published by a running LibreHardwareMonitor
+  or OpenHardwareMonitor instance (`root\LibreHardwareMonitor` or
+  `root\OpenHardwareMonitor`), then to `MSAcpi_ThermalZoneTemperature` when the
+  firmware exposes it. Many desktop boards do not.
 - NVIDIA GPU temperature uses `nvidia-smi` when available; GPU temperature also
   falls back to the same hardware-monitor WMI for AMD/Intel GPUs.
 - If either sensor is unavailable, the card shows `sensor unavailable` and the
   app sends `0` for that value unless a manual override is supplied.
 
-A direct LibreHardwareMonitor driver integration would remove the need to run
-that app separately, but requires administrator access and a sensor driver; it
-is intentionally not bundled yet.
+PawnIO's device is intentionally restricted to administrators. The installer
+therefore uses an elevated logon task rather than weakening the driver's access
+control. The portable executable can still run without it, but CPU temperature
+will only work when it is started with enough privilege to open the PawnIO
+device and register the elevated task.

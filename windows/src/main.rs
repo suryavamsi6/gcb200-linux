@@ -1,5 +1,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod pawnio;
 mod protocol;
 mod sensors;
 mod startup;
@@ -29,12 +30,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::env::set_var("ZGX_DXGI_PRESENT", "0");
     }
 
+    let mut cli = parse_args();
+    startup::load_worker_options(&mut cli.worker);
+    if cli.register_startup_only {
+        startup::install(&cli.worker)?;
+        return Ok(());
+    }
+
     let Some(_instance) = win32::SingleInstance::acquire() else {
         return Ok(());
     };
 
-    let mut cli = parse_args();
-    startup::load_worker_options(&mut cli.worker);
     if cli.startup {
         if let Err(error) = startup::install(&cli.worker) {
             eprintln!("Could not register GCB200 to start at login: {error}");
@@ -272,12 +278,14 @@ struct Cli {
     worker: WorkerConfig,
     show: bool,
     startup: bool,
+    register_startup_only: bool,
 }
 
 fn parse_args() -> Cli {
     let mut worker = WorkerConfig::default();
     let mut show = false;
     let mut startup = true;
+    let mut register_startup_only = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--help" || arg == "-h" {
@@ -287,6 +295,8 @@ fn parse_args() -> Cli {
             show = true;
         } else if arg == "--no-startup" {
             startup = false;
+        } else if arg == "--register-startup-only" {
+            register_startup_only = true;
         } else if arg == "--port" {
             worker.port = args.next();
         } else if let Some(port) = arg.strip_prefix("--port=") {
@@ -309,13 +319,14 @@ fn parse_args() -> Cli {
         worker,
         show,
         startup,
+        register_startup_only,
     }
 }
 
 fn print_help() {
     eprintln!(
         "GCB200 Windows\n\
-         Usage: gcb200-windows [--show] [--no-startup] [--port COM3] [--cpu-temp 45] [--gpu-temp 50]\n\
+         Usage: gcb200-windows [--show] [--no-startup] [--register-startup-only] [--port COM3] [--cpu-temp 45] [--gpu-temp 50]\n\
          Environment: GCB200_PORT, GCB200_CPU_TEMP, GCB200_GPU_TEMP"
     );
 }

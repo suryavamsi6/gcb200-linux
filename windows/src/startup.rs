@@ -12,16 +12,52 @@ const VALUE_NAME: &str = "GCB200";
 
 pub fn install(worker: &WorkerConfig) -> Result<(), Box<dyn Error>> {
     let exe = std::env::current_exe()?;
-    let command = startup_command(&exe);
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let (key, _) = hkcu.create_subkey(RUN_KEY)?;
-    key.set_value(VALUE_NAME, &command)?;
+    let (run_key, _) = hkcu.create_subkey(RUN_KEY)?;
+
+    if ensure_logon_task(&exe).is_ok() {
+        let _ = run_key.delete_value(VALUE_NAME);
+    } else {
+        let command = startup_command(&exe);
+        run_key.set_value(VALUE_NAME, &command)?;
+    }
 
     let (config, _) = hkcu.create_subkey(CONFIG_KEY)?;
     set_or_delete(&config, "Port", worker.port.as_deref())?;
     let _ = config.delete_value("CpuTemp");
     let _ = config.delete_value("GpuTemp");
     Ok(())
+}
+
+fn ensure_logon_task(exe: &Path) -> Result<(), Box<dyn Error>> {
+    let action = startup_command(exe);
+    let output = hidden_command("schtasks.exe")
+        .args([
+            "/Create", "/TN", VALUE_NAME, "/SC", "ONLOGON", "/RL", "HIGHEST", "/F", "/TR", &action,
+        ])
+        .output()?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr)
+            .trim()
+            .to_string()
+            .into());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn hidden_command(program: &str) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut command = std::process::Command::new(program);
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+#[cfg(not(windows))]
+fn hidden_command(program: &str) -> std::process::Command {
+    std::process::Command::new(program)
 }
 
 pub fn load_worker_options(worker: &mut WorkerConfig) {

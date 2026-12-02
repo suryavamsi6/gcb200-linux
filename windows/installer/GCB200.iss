@@ -13,7 +13,7 @@ AppPublisher=Surya Vamsi
 DefaultDirName={localappdata}\Programs\GCB200
 DefaultGroupName=GCB200
 DisableProgramGroupPage=yes
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 OutputDir=..\target\installer
 OutputBaseFilename=GCB200-Setup-{#MyAppVersion}
 Compression=lzma
@@ -28,13 +28,26 @@ RestartApplications=no
 
 [Files]
 Source: "..\target\release\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\vendor\PawnIO_setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "..\vendor\PawnIO-COPYING"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "GCB200"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "GCB200"; Flags: uninsdeletevalue deletevalue
 Root: HKCU; Subkey: "Software\GCB200"; Flags: uninsdeletekey
 
 [Run]
+Filename: "{tmp}\PawnIO_setup.exe"; Parameters: "-install -silent"; Description: "Install PawnIO hardware access driver"; StatusMsg: "Installing PawnIO hardware access driver..."; Flags: runhidden waituntilterminated; Check: not PawnIOInstalled
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-startup-only"; StatusMsg: "Registering GCB200 to start at login..."; Flags: runhidden waituntilterminated
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch GCB200"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "schtasks.exe"; Parameters: "/Delete /TN GCB200 /F"; Flags: runhidden; RunOnceId: "RemoveGCB200Task"
+
+[Code]
+function PawnIOInstalled: Boolean;
+begin
+  Result := RegKeyExists(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO');
+end;
