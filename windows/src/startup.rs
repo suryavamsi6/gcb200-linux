@@ -25,11 +25,6 @@ pub fn install(worker: &WorkerConfig) -> Result<(), Box<dyn Error>> {
 
     let (config, _) = hkcu.create_subkey(CONFIG_KEY)?;
     set_or_delete(&config, "Port", worker.port.as_deref())?;
-    set_or_delete(
-        &config,
-        "RefreshMs",
-        worker.refresh_ms.map(|value| value.to_string()).as_deref(),
-    )?;
     let _ = config.delete_value("CpuTemp");
     let _ = config.delete_value("GpuTemp");
     Ok(())
@@ -40,14 +35,10 @@ fn ensure_logon_task(exe: &Path) -> Result<(), Box<dyn Error>> {
         return Err("refusing to elevate an executable outside Program Files".into());
     }
 
-    let xml_path = std::env::temp_dir().join(format!(
-        "gcb200-task-{}-{}.xml",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|time| time.as_nanos())
-            .unwrap_or_default()
-    ));
+    let xml_path = exe
+        .parent()
+        .ok_or("executable has no parent directory")?
+        .join("GCB200-task.xml");
     write_utf16_file(&xml_path, &task_xml(exe))?;
 
     let output = hidden_command("schtasks.exe")
