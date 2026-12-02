@@ -76,6 +76,11 @@ sudo systemctl enable --now gcb200.service
 journalctl -u gcb200 -f
 ```
 
+The unit runs as an unprivileged `DynamicUser` in the `dialout` group with
+systemd sandboxing, so it can only open USB serial ttys (and `/dev/nvidia*`
+for `nvidia-smi`). `/home` is hidden from it: install pyserial system-wide
+(e.g. `python3-serial`), not in a venv or `pip --user`.
+
 If auto-detect misses the port, set `GCB200_PORT` in the unit (see the
 commented line in `dist/gcb200.service`) or pass `--port /dev/ttyACM0`.
 
