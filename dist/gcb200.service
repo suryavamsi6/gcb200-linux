@@ -11,6 +11,7 @@ RestartSec=3
 # Environment=GCB200_PORT=/dev/ttyACM0
 
 # Run unprivileged; dialout grants access to the panel's tty (99-gcb200.rules).
+# Distros without a dialout group (e.g. Arch: uucp) must change this and the rule.
 DynamicUser=yes
 SupplementaryGroups=dialout
 CapabilityBoundingSet=
