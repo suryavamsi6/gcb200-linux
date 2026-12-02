@@ -20,7 +20,7 @@ pub struct Sensors {
     next_cpu_monitor_probe: Option<Instant>,
     next_gpu_monitor_probe: Option<Instant>,
     pawnio: Option<PawnIo>,
-    pawnio_unavailable: bool,
+    next_pawnio_probe: Option<Instant>,
 }
 
 impl Sensors {
@@ -34,7 +34,7 @@ impl Sensors {
             next_cpu_monitor_probe: None,
             next_gpu_monitor_probe: None,
             pawnio: None,
-            pawnio_unavailable: false,
+            next_pawnio_probe: None,
         }
     }
 
@@ -79,10 +79,10 @@ impl Sensors {
     }
 
     fn cpu_temperature(&mut self) -> Option<(f32, String)> {
-        if !self.pawnio_unavailable {
+        if probe_due(self.next_pawnio_probe) {
             if self.pawnio.is_none() {
                 self.pawnio = PawnIo::open();
-                self.pawnio_unavailable = self.pawnio.is_none();
+                self.next_pawnio_probe = self.pawnio.is_none().then(probe_backoff);
             }
             if let Some(value) = self
                 .pawnio
