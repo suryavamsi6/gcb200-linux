@@ -49,5 +49,6 @@ Filename: "schtasks.exe"; Parameters: "/Delete /TN GCB200 /F"; Flags: runhidden;
 [Code]
 function PawnIOInstalled: Boolean;
 begin
-  Result := RegKeyExists(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO');
+  Result := RegKeyExists(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO') and
+    RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\PawnIO');
 end;
