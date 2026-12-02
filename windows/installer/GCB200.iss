@@ -10,7 +10,8 @@ AppId={{6D21DDF7-C8F8-4E1D-9EF7-47C9D590121F}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher=Surya Vamsi
-DefaultDirName={localappdata}\Programs\GCB200
+DefaultDirName={autopf}\GCB200
+UsePreviousAppDir=no
 DefaultGroupName=GCB200
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
@@ -41,7 +42,7 @@ Root: HKCU; Subkey: "Software\GCB200"; Flags: uninsdeletekey
 [Run]
 Filename: "{tmp}\PawnIO_setup.exe"; Parameters: "-install -silent"; Description: "Install PawnIO hardware access driver"; StatusMsg: "Installing PawnIO hardware access driver..."; Flags: runhidden waituntilterminated; Check: not PawnIOInstalled
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-startup-only"; StatusMsg: "Registering GCB200 to start at login..."; Flags: runhidden waituntilterminated
-Filename: "{app}\{#MyAppExeName}"; Description: "Launch GCB200"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch GCB200"; Flags: nowait postinstall skipifsilent runascurrentuser
 
 [UninstallRun]
 Filename: "schtasks.exe"; Parameters: "/Delete /TN GCB200 /F"; Flags: runhidden; RunOnceId: "RemoveGCB200Task"
