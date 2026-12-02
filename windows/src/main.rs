@@ -134,7 +134,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 column()
                     .w_full()
                     .h_full()
-                    .bg(rgb(0x0b0f14))
+                    .bg(rgb(0x070b10))
                     .child(
                         row()
                             .w_full()
@@ -162,8 +162,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         column()
                             .w_full()
                             .grow()
-                            .p(24.)
-                            .gap(18.)
+                            .p(28.)
+                            .gap(20.)
                             .child(
                                 row()
                                     .items_center()
@@ -172,27 +172,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         column()
                                             .gap(2.)
                                             .child(
-                                                text("GCB200")
-                                                    .text_size(24.)
-                                                    .text_color(rgb(0xf0f6fc)),
+                                                text("Panel telemetry")
+                                                    .text_size(26.)
+                                                    .text_color(rgb(0xf4f8fc)),
                                             )
                                             .child(
-                                                text("GPU bracket LCD controller")
+                                                text("Live CPU and GPU temperatures for your bracket display")
                                                     .text_size(12.)
-                                                    .text_color(rgb(0x8b98a9)),
+                                                    .text_color(rgb(0x7f8fa3)),
                                             ),
                                     )
                                     .child(
                                         button()
-                                            .w(92.)
-                                            .h(36.)
+                                            .w(118.)
+                                            .h(38.)
                                             .rounded(8.)
                                             .bg(rgb(0x1f6feb))
                                             .text_color(rgb(0xffffff))
                                             .hover(|style| style.bg(rgb(0x388bfd)))
                                             .active(|style| style.bg(rgb(0x174fbd)))
                                             .child(text_signal(move || {
-                                                if button_label.get() { "Resume".to_string() } else { "Pause".to_string() }
+                                                if button_label.get() { "Resume stream".to_string() } else { "Pause stream".to_string() }
                                             }))
                                             .on_click(move || {
                                                 let next = !button_state.get();
@@ -253,31 +253,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             )
                             .child(
                                 column()
-                                    .gap(6.)
-                                    .rounded(12.)
-                                    .p(14.)
-                                    .bg(rgb(0x111820))
+                                    .gap(10.)
+                                    .rounded(16.)
+                                    .p(16.)
+                                    .bg(rgb(0x0f1721))
                                     .border(1.)
-                                    .border_color(rgb(0x202b38))
+                                    .border_color(rgb(0x233242))
+                                    .child(
+                                        row()
+                                            .items_center()
+                                            .justify_between()
+                                            .child(
+                                                text("Connection")
+                                                    .text_size(13.)
+                                                    .text_color(rgb(0xc9d6e4)),
+                                            )
+                                            .child(text_signal(move || {
+                                                port.get()
+                                                    .port
+                                                    .map(|name| format!("Port {name}"))
+                                                    .unwrap_or_else(|| "No panel connected".to_string())
+                                            })
+                                            .text_size(11.)
+                                            .text_color(rgb(0x6f8094))),
+                                    )
                                     .child(
                                         text_signal(move || status.get().status)
                                             .text_wrap(true)
-                                            .text_color(rgb(0xc9d4e3)),
+                                            .text_color(rgb(0xe2eaf3)),
                                     )
-                                    .child(text_signal(move || {
-                                        port.get()
-                                            .port
-                                            .map(|name| format!("Port: {name}"))
-                                            .unwrap_or_else(|| "Port: not connected".to_string())
-                                    })
-                                    .text_size(12.)
-                                    .text_color(rgb(0x8b98a9))),
-                            )
-                            .child(
-                                text("Sensors: PawnIO AMD SMN, nvidia-smi, ACPI thermal zones, or WMI from LibreHardwareMonitor/OpenHardwareMonitor. Lower refresh rates reduce background work.")
-                                    .text_size(11.)
-                                    .text_wrap(true)
-                                    .text_color(rgb(0x687789)),
+                                    .child(
+                                        text("CPU: PawnIO, ACPI or hardware-monitor WMI · GPU: nvidia-smi or WMI")
+                                            .text_size(11.)
+                                            .text_wrap(true)
+                                            .text_color(rgb(0x6f8094)),
+                                    ),
                             ),
                     ),
             );
@@ -346,12 +356,12 @@ fn temperature_card(label: &'static str, snapshot: Signal<Snapshot>, metric: Met
     column()
         .grow()
         .gap(8.)
-        .rounded(14.)
-        .p(18.)
-        .bg(rgb(0x151d27))
+        .rounded(16.)
+        .p(20.)
+        .bg(rgb(0x111a25))
         .border(1.)
-        .border_color(rgb(0x243244))
-        .child(text(label).text_size(13.).text_color(rgb(0x8b98a9)))
+        .border_color(rgb(0x273648))
+        .child(text(label).text_size(12.).text_color(rgb(0x7f8fa3)))
         .child(
             text_signal(move || {
                 metric
@@ -359,8 +369,8 @@ fn temperature_card(label: &'static str, snapshot: Signal<Snapshot>, metric: Met
                     .map(|temperature| format!("{temperature:.0}°C"))
                     .unwrap_or_else(|| "--".to_string())
             })
-            .text_size(52.)
-            .text_color(rgb(0xf0f6fc)),
+            .text_size(56.)
+            .text_color(rgb(0xf4f8fc)),
         )
         .child(
             text_signal(move || {
