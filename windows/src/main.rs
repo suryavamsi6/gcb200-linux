@@ -73,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .window(WindowOptions {
             title: "GCB200".to_string(),
             width: 560.,
-            height: 560.,
+            height: 610.,
             titlebar: Titlebar::Hidden,
             visible: cli.show,
             ..Default::default()
@@ -300,12 +300,15 @@ fn refresh_button(
         .hover(|style| style.bg(rgb(0x26364a)))
         .active(|style| style.bg(rgb(0x111a25)))
         .child(text_signal(move || {
-            if label.get() == milliseconds {
-                format!("{milliseconds} ✓")
-            } else if milliseconds >= 1000 {
+            let unit = if milliseconds >= 1000 {
                 format!("{} s", milliseconds / 1000)
             } else {
-                format!("{milliseconds}")
+                format!("{milliseconds} ms")
+            };
+            if label.get() == milliseconds {
+                format!("{unit} ✓")
+            } else {
+                unit
             }
         }))
         .on_click(move || {
