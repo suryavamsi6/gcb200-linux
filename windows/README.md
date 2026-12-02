@@ -3,7 +3,7 @@
 A native Windows controller for the Ant Esports GCB200 GPU-bracket LCD, written
 in Rust with a [zgx](https://github.com/zeronsh/zgx) interface.
 
-It streams the reverse-engineered command-169 packet every 500 ms, auto-detects
+It streams the reverse-engineered command-169 packet at an adjustable rate (250 ms to 5 s, 500 ms by default), auto-detects
 the panel's USB serial port by its `USB35INCHIPSV2` serial number (the shared
 `1a86:5722` IDs also appear on Turing Rev A panels), reconnects when
 the device disappears, and shows the values being sent.
@@ -14,14 +14,15 @@ Tagged releases publish both files on the
 [GitHub Releases page](https://github.com/suryavamsi6/gcb200-linux/releases):
 
 - `GCB200-Setup-<version>.exe` — recommended installer. It installs under
-  `%LOCALAPPDATA%\Programs\GCB200`, creates a Start Menu shortcut, installs the
+  `C:\Program Files\GCB200`, creates a Start Menu shortcut, installs the
   signed PawnIO hardware-access driver, registers an elevated logon task, and
   can be removed from Windows' installed-apps list. Installation requires one
   administrator approval because CPU temperature is not available to ordinary
   user-mode applications.
 - `gcb200-windows.exe` — portable executable. Move it to the folder where you
   want to keep it, then run it once normally so it can register itself for
-  login startup.
+  login startup. Portable startup is not elevated, so direct AMD CPU readings
+  require starting it as administrator.
 
 The executables are unsigned, so Windows SmartScreen may warn before the first
 run.
@@ -54,7 +55,7 @@ The installer is written to `windows\target\installer\`.
 ```
 
 The app starts in the background, keeps only a system-tray icon visible, and
-registers itself to start at login. When it has administrator rights it uses an
+registers itself to start at login. When installed in Program Files it uses an
 elevated scheduled task so CPU sensors remain available without a login UAC
 prompt; otherwise it falls back to the standard per-user Run key. Left-click the tray icon to
 open the temperature window; close the window to return it to the tray. The
@@ -72,9 +73,11 @@ Optional arguments and environment variables:
 ```powershell
 .\target\release\gcb200-windows.exe --show --no-startup
 .\target\release\gcb200-windows.exe --port COM3
+.\target\release\gcb200-windows.exe --refresh-ms 1000
 .\target\release\gcb200-windows.exe --cpu-temp 45 --gpu-temp 52
 
 $env:GCB200_PORT = "COM3"
+$env:GCB200_REFRESH_MS = "1000"
 $env:GCB200_CPU_TEMP = "45"
 $env:GCB200_GPU_TEMP = "52"
 ```

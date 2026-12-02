@@ -8,12 +8,12 @@ mod tray;
 mod win32;
 mod worker;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use sensors::Reading;
-use worker::{Snapshot, WorkerConfig};
+use worker::{Snapshot, WorkerConfig, DEFAULT_REFRESH_MS};
 use zgx::compose::prelude::*;
 use zgx::reactive::Signal;
 use zgx::theme::Appearance;
@@ -32,6 +32,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut cli = parse_args();
     startup::load_worker_options(&mut cli.worker);
+    if cli.worker.refresh_ms.is_none() {
+        cli.worker.refresh_ms = std::env::var("GCB200_REFRESH_MS")
+            .ok()
+            .and_then(|value| value.parse::<u64>().ok())
+            .map(worker::clamp_refresh_ms);
+    }
     if cli.register_startup_only {
         startup::install(&cli.worker)?;
         return Ok(());
@@ -48,15 +54,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let running = Arc::new(AtomicBool::new(true));
+    let initial_refresh_ms = cli
+        .worker
+        .refresh_ms
+        .map(worker::clamp_refresh_ms)
+        .unwrap_or(DEFAULT_REFRESH_MS);
+    let worker_refresh_ms = Arc::new(AtomicU64::new(initial_refresh_ms));
     let (updates, receiver) = mpsc::channel();
-    worker::spawn(cli.worker, running.clone(), updates);
+    worker::spawn(
+        cli.worker,
+        running.clone(),
+        worker_refresh_ms.clone(),
+        updates,
+    );
     win32::remove_from_taskbar_soon("GCB200");
 
     Application::new()
         .window(WindowOptions {
             title: "GCB200".to_string(),
-            width: 520.,
-            height: 466.,
+            width: 560.,
+            height: 560.,
             titlebar: Titlebar::Hidden,
             visible: cli.show,
             ..Default::default()
@@ -89,6 +106,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ..Default::default()
             });
             let paused = cx.ui.signal(false);
+            let refresh_selection = cx.ui.signal(initial_refresh_ms);
 
             let feeding = snapshot.clone();
             cx.tasks.spawn(async move {
@@ -110,6 +128,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let button_running = running.clone();
             let button_label = paused.clone();
             let hide_window = cx.window.clone();
+            let refresh_summary = refresh_selection.clone();
 
             cx.render(
                 column()
@@ -190,10 +209,56 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             )
                             .child(
                                 column()
-                                    .gap(6.)
-                                    .rounded(10.)
+                                    .gap(10.)
+                                    .rounded(12.)
                                     .p(14.)
                                     .bg(rgb(0x111820))
+                                    .border(1.)
+                                    .border_color(rgb(0x202b38))
+                                    .child(
+                                        row()
+                                            .items_center()
+                                            .justify_between()
+                                            .child(
+                                                column()
+                                                    .gap(2.)
+                                                    .child(
+                                                        text("Panel refresh")
+                                                            .text_size(13.)
+                                                            .text_color(rgb(0xc9d4e3)),
+                                                    )
+                                                    .child(
+                                                        text_signal(move || {
+                                                            format!("Every {} ms", refresh_summary.get())
+                                                        })
+                                                        .text_size(11.)
+                                                        .text_color(rgb(0x687789)),
+                                                    ),
+                                            )
+                                            .child(
+                                                text("Command 169 streaming rate")
+                                                    .text_size(11.)
+                                                    .text_color(rgb(0x687789)),
+                                            ),
+                                    )
+                                    .child(
+                                        row()
+                                            .gap(8.)
+                                            .child(refresh_button(250, refresh_selection.clone(), worker_refresh_ms.clone()))
+                                            .child(refresh_button(500, refresh_selection.clone(), worker_refresh_ms.clone()))
+                                            .child(refresh_button(1000, refresh_selection.clone(), worker_refresh_ms.clone()))
+                                            .child(refresh_button(2000, refresh_selection.clone(), worker_refresh_ms.clone()))
+                                            .child(refresh_button(5000, refresh_selection.clone(), worker_refresh_ms.clone())),
+                                    ),
+                            )
+                            .child(
+                                column()
+                                    .gap(6.)
+                                    .rounded(12.)
+                                    .p(14.)
+                                    .bg(rgb(0x111820))
+                                    .border(1.)
+                                    .border_color(rgb(0x202b38))
                                     .child(
                                         text_signal(move || status.get().status)
                                             .text_wrap(true)
@@ -209,7 +274,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     .text_color(rgb(0x8b98a9))),
                             )
                             .child(
-                                text("Sensors: ACPI thermal zones, nvidia-smi, or WMI from LibreHardwareMonitor/OpenHardwareMonitor. GCB200_CPU_TEMP and GCB200_GPU_TEMP override them.")
+                                text("Sensors: PawnIO AMD SMN, nvidia-smi, ACPI thermal zones, or WMI from LibreHardwareMonitor/OpenHardwareMonitor. Lower refresh rates reduce background work.")
                                     .text_size(11.)
                                     .text_wrap(true)
                                     .text_color(rgb(0x687789)),
@@ -218,6 +283,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         })?;
     Ok(())
+}
+
+fn refresh_button(
+    milliseconds: u64,
+    selection: Signal<u64>,
+    worker_refresh_ms: Arc<AtomicU64>,
+) -> View {
+    let label = selection.clone();
+    button()
+        .w(72.)
+        .h(30.)
+        .rounded(8.)
+        .bg(rgb(0x1a2430))
+        .text_color(rgb(0xc9d4e3))
+        .hover(|style| style.bg(rgb(0x26364a)))
+        .active(|style| style.bg(rgb(0x111a25)))
+        .child(text_signal(move || {
+            if label.get() == milliseconds {
+                format!("{milliseconds} ✓")
+            } else if milliseconds >= 1000 {
+                format!("{} s", milliseconds / 1000)
+            } else {
+                format!("{milliseconds}")
+            }
+        }))
+        .on_click(move || {
+            selection.set(milliseconds);
+            worker_refresh_ms.store(milliseconds, Ordering::Relaxed);
+            startup::save_refresh_ms(milliseconds);
+        })
 }
 
 #[derive(Clone, Copy)]
@@ -251,6 +346,8 @@ fn temperature_card(label: &'static str, snapshot: Signal<Snapshot>, metric: Met
         .rounded(14.)
         .p(18.)
         .bg(rgb(0x151d27))
+        .border(1.)
+        .border_color(rgb(0x243244))
         .child(text(label).text_size(13.).text_color(rgb(0x8b98a9)))
         .child(
             text_signal(move || {
@@ -259,7 +356,7 @@ fn temperature_card(label: &'static str, snapshot: Signal<Snapshot>, metric: Met
                     .map(|temperature| format!("{temperature:.0}°C"))
                     .unwrap_or_else(|| "--".to_string())
             })
-            .text_size(48.)
+            .text_size(52.)
             .text_color(rgb(0xf0f6fc)),
         )
         .child(
@@ -297,6 +394,13 @@ fn parse_args() -> Cli {
             startup = false;
         } else if arg == "--register-startup-only" {
             register_startup_only = true;
+        } else if arg == "--refresh-ms" {
+            worker.refresh_ms = args
+                .next()
+                .and_then(|value| value.parse::<u64>().ok())
+                .map(worker::clamp_refresh_ms);
+        } else if let Some(value) = arg.strip_prefix("--refresh-ms=") {
+            worker.refresh_ms = value.parse::<u64>().ok().map(worker::clamp_refresh_ms);
         } else if arg == "--port" {
             worker.port = args.next();
         } else if let Some(port) = arg.strip_prefix("--port=") {
@@ -326,7 +430,7 @@ fn parse_args() -> Cli {
 fn print_help() {
     eprintln!(
         "GCB200 Windows\n\
-         Usage: gcb200-windows [--show] [--no-startup] [--register-startup-only] [--port COM3] [--cpu-temp 45] [--gpu-temp 50]\n\
-         Environment: GCB200_PORT, GCB200_CPU_TEMP, GCB200_GPU_TEMP"
+         Usage: gcb200-windows [--show] [--no-startup] [--register-startup-only] [--port COM3] [--refresh-ms 500] [--cpu-temp 45] [--gpu-temp 50]\n\
+         Environment: GCB200_PORT, GCB200_REFRESH_MS, GCB200_CPU_TEMP, GCB200_GPU_TEMP"
     );
 }
