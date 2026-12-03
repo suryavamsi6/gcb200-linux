@@ -1,5 +1,5 @@
 use std::io::Write;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -11,7 +11,9 @@ use crate::protocol::stats_packet;
 use crate::sensors::{Reading, Sensors};
 
 pub const SERIAL_NEEDLE: &str = "USB35INCHIPSV2";
-const INTERVAL: Duration = Duration::from_millis(500);
+pub const DEFAULT_REFRESH_MS: u64 = 500;
+pub const MIN_REFRESH_MS: u64 = 250;
+pub const MAX_REFRESH_MS: u64 = 5_000;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
@@ -24,15 +26,34 @@ pub struct Snapshot {
 #[derive(Clone, Debug, Default)]
 pub struct WorkerConfig {
     pub port: Option<String>,
+    pub refresh_ms: Option<u64>,
     pub cpu_override: Option<f32>,
     pub gpu_override: Option<f32>,
 }
 
-pub fn spawn(config: WorkerConfig, running: Arc<AtomicBool>, updates: Sender<Snapshot>) {
-    thread::spawn(move || run(config, running, updates));
+pub fn clamp_refresh_ms(value: u64) -> u64 {
+    value.clamp(MIN_REFRESH_MS, MAX_REFRESH_MS)
 }
 
-fn run(config: WorkerConfig, running: Arc<AtomicBool>, updates: Sender<Snapshot>) {
+pub fn spawn(
+    config: WorkerConfig,
+    running: Arc<AtomicBool>,
+    refresh_ms: Arc<AtomicU64>,
+    updates: Sender<Snapshot>,
+) {
+    thread::spawn(move || run(config, running, refresh_ms, updates));
+}
+
+fn refresh_interval(refresh_ms: &AtomicU64) -> Duration {
+    Duration::from_millis(clamp_refresh_ms(refresh_ms.load(Ordering::Relaxed)))
+}
+
+fn run(
+    config: WorkerConfig,
+    running: Arc<AtomicBool>,
+    refresh_ms: Arc<AtomicU64>,
+    updates: Sender<Snapshot>,
+) {
     let latest_reading = Arc::new(Mutex::new(Reading::default()));
     spawn_sensors(&config, latest_reading.clone());
     let mut serial: Option<Box<dyn SerialPort>> = None;
@@ -49,7 +70,7 @@ fn run(config: WorkerConfig, running: Arc<AtomicBool>, updates: Sender<Snapshot>
                 status: "Paused".to_string(),
                 streaming: false,
             });
-            thread::sleep(INTERVAL);
+            thread::sleep(refresh_interval(&refresh_ms));
             continue;
         }
 
@@ -89,11 +110,14 @@ fn run(config: WorkerConfig, running: Arc<AtomicBool>, updates: Sender<Snapshot>
                 let _ = updates.send(Snapshot {
                     reading,
                     port: port_name.clone(),
-                    status: "Streaming command 169 every 500 ms".to_string(),
+                    status: format!(
+                        "Streaming command 169 every {} ms",
+                        clamp_refresh_ms(refresh_ms.load(Ordering::Relaxed))
+                    ),
                     streaming: true,
                 });
                 frame = if frame >= 7 { 0 } else { frame + 1 };
-                thread::sleep(INTERVAL);
+                thread::sleep(refresh_interval(&refresh_ms));
             }
             Some(Err(error)) => {
                 serial = None;
@@ -106,7 +130,7 @@ fn run(config: WorkerConfig, running: Arc<AtomicBool>, updates: Sender<Snapshot>
                 });
                 thread::sleep(Duration::from_secs(1));
             }
-            None => thread::sleep(INTERVAL),
+            None => thread::sleep(refresh_interval(&refresh_ms)),
         }
     }
 }
@@ -183,6 +207,13 @@ fn open_port(path: &str) -> Result<Box<dyn SerialPort>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refresh_interval_is_clamped() {
+        assert_eq!(clamp_refresh_ms(10), MIN_REFRESH_MS);
+        assert_eq!(clamp_refresh_ms(500), 500);
+        assert_eq!(clamp_refresh_ms(10_000), MAX_REFRESH_MS);
+    }
 
     #[test]
     fn explicit_port_wins() {

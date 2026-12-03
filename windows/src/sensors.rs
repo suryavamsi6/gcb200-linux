@@ -1,6 +1,8 @@
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use crate::pawnio::PawnIo;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Reading {
     pub cpu_c: Option<f32>,
@@ -17,6 +19,8 @@ pub struct Sensors {
     next_acpi_probe: Option<Instant>,
     next_cpu_monitor_probe: Option<Instant>,
     next_gpu_monitor_probe: Option<Instant>,
+    pawnio: Option<PawnIo>,
+    next_pawnio_probe: Option<Instant>,
 }
 
 impl Sensors {
@@ -29,6 +33,8 @@ impl Sensors {
             next_acpi_probe: None,
             next_cpu_monitor_probe: None,
             next_gpu_monitor_probe: None,
+            pawnio: None,
+            next_pawnio_probe: None,
         }
     }
 
@@ -73,6 +79,20 @@ impl Sensors {
     }
 
     fn cpu_temperature(&mut self) -> Option<(f32, String)> {
+        if probe_due(self.next_pawnio_probe) {
+            if self.pawnio.is_none() {
+                self.pawnio = PawnIo::open();
+                self.next_pawnio_probe = self.pawnio.is_none().then(probe_backoff);
+            }
+            if let Some(value) = self
+                .pawnio
+                .as_ref()
+                .and_then(|pawnio| pawnio.amd_cpu_temperature())
+            {
+                return Some((value, "PawnIO AMD SMN".to_string()));
+            }
+        }
+
         if probe_due(self.next_cpu_monitor_probe) {
             if let Some(reading) = monitor_temperature("cpu") {
                 self.next_cpu_monitor_probe = None;
