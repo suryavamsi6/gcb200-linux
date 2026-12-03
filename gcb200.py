@@ -12,6 +12,7 @@ Serial: 115200 8N1, DTR+RTS asserted, no handshake
 from __future__ import annotations
 
 import argparse
+import errno
 import math
 import os
 import subprocess
@@ -262,6 +263,10 @@ def main() -> int:
             time.sleep(3)
         except serial.SerialException as e:
             print(f"gcb200: serial error: {e}", flush=True)
+            if e.errno in (errno.EPERM, errno.EACCES):
+                # Exit so systemd restarts the unit and re-resolves its
+                # DeviceAllow= groups (e.g. cdc_acm loaded after start).
+                return 1
             if ser is not None:
                 try:
                     ser.close()

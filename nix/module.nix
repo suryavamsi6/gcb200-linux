@@ -14,7 +14,7 @@ let
       exec ${py}/bin/python3 ${../gcb200.py} "$@"
     '';
   };
-  nvidiaEnabled = config.hardware.nvidia.enable or false;
+  nvidiaEnabled = config.hardware.nvidia.enabled or false;
 in
 {
   options.services.gcb200 = {
@@ -52,7 +52,42 @@ in
         ExecStart = lib.getExe pkg;
         Restart = "always";
         RestartSec = 3;
+        DynamicUser = true;
         SupplementaryGroups = [ "dialout" ];
+        CapabilityBoundingSet = "";
+        AmbientCapabilities = "";
+        NoNewPrivileges = true;
+        UMask = "0077";
+
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        ProtectProc = "invisible";
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        RestrictAddressFamilies = [ "AF_UNIX" ];
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        RemoveIPC = true;
+        SystemCallArchitectures = "native";
+        SystemCallFilter = [
+          "@system-service"
+          "~@privileged @resources"
+        ];
+        SystemCallErrorNumber = "EPERM";
+
+        DevicePolicy = "closed";
+        DeviceAllow = [
+          "char-ttyACM rw"
+          "char-ttyUSB rw"
+        ]
+        ++ lib.optional nvidiaEnabled "char-nvidia* rw";
       };
     };
   };

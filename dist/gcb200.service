@@ -10,5 +10,41 @@ RestartSec=3
 # Uncomment if auto-detect fails:
 # Environment=GCB200_PORT=/dev/ttyACM0
 
+# Run unprivileged; dialout grants access to the panel's tty (99-gcb200.rules).
+# Distros without a dialout group (e.g. Arch: uucp) must change this and the rule.
+DynamicUser=yes
+SupplementaryGroups=dialout
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+UMask=0077
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+# Only the USB serial ttys, plus NVIDIA nodes for nvidia-smi.
+DevicePolicy=closed
+DeviceAllow=char-ttyACM rw
+DeviceAllow=char-ttyUSB rw
+DeviceAllow=char-nvidia* rw
+
 [Install]
 WantedBy=multi-user.target
